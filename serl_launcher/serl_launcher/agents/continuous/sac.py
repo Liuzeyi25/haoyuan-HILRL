@@ -668,8 +668,20 @@ class SACAgent(flax.struct.PyTreeNode):
         else:
             bc_loss = jnp.mean(bc_loss_per_sample)                          # scalar
 
+        # ── 排斥项：迫使策略均值远离策略动作（pre-tanh 空间）──────────────
+        # L_repulsion = E[1 / (||μ_θ(s) - atanh(a^π)||² + ε)]
+        policy_a = preference_batch["policy_actions"][..., :policy_dim]  # (B, D)
+        policy_a_clipped = jnp.clip(policy_a, -1.0 + clip_eps, 1.0 - clip_eps)
+        u_policy = jnp.arctanh(policy_a_clipped)                         # (B, D)
+
+        repulsion_eps = self.config.get("repulsion_eps", 1e-4)
+        dist_sq_policy = jnp.mean((mu_theta - u_policy) ** 2, axis=-1)  # (B,)
+        repulsion_per_sample = 1.0 / (dist_sq_policy + repulsion_eps)   # (B,)
+        repulsion_loss = jnp.mean(repulsion_per_sample)                  # scalar
+
         bc_coef = self.config.get("contrastive_coef", 0.1)   # 复用现有 flag
-        total_actor_loss = rlpd_loss + bc_coef * bc_loss
+        repulsion_coef = self.config.get("repulsion_coef", 0.0)
+        total_actor_loss = rlpd_loss + bc_coef * bc_loss + repulsion_coef * repulsion_loss
 
         # 监控：策略均值与人类动作在 tanh 空间的 L2 距离（有物理意义的指标）
         mu_tanh = jnp.tanh(mu_theta)   # (B, D)
@@ -679,6 +691,7 @@ class SACAgent(flax.struct.PyTreeNode):
             "actor_loss":       total_actor_loss,
             "rlpd_actor_loss":  rlpd_loss,
             "bc_loss":          bc_loss,
+            "repulsion_loss":   repulsion_loss,
             "temperature":      temperature,
             "entropy":          -log_probs.mean(),
             "action_distance":  action_distance,

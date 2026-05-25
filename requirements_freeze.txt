@@ -1,0 +1,150 @@
+absl-py==2.4.0
+addict==2.4.0
+agentlace @ git+https://github.com/youliangtan/agentlace.git@cf2c337c5e3694cdbfc14831b239bd657bc4894d
+aiofiles==25.1.0
+annotated-types==0.7.0
+appnope @ file:///home/conda/feedstock_root/build_artifacts/appnope_1733332318622/work
+asttokens @ file:///home/conda/feedstock_root/build_artifacts/asttokens_1763409923949/work
+astunparse==1.6.3
+attrs @ file:///Users/ec2-user/croot/attrs_1774959627391/work
+blinker==1.9.0
+certifi==2026.4.22
+charset-normalizer==3.4.7
+chex==0.1.86
+click==8.3.3
+cloudpickle==3.1.2
+comm @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_comm_1753453984/work
+ConfigArgParse==1.7.5
+contourpy==1.3.2
+cycler==0.12.1
+dash==4.1.0
+debugpy @ file:///opt/miniconda3/conda-bld/debugpy_1762421637624/work
+decorator @ file:///home/conda/feedstock_root/build_artifacts/decorator_1740384970518/work
+distrax==0.1.5
+dm-tree==0.1.10
+einops==0.8.2
+etils==1.13.0
+exceptiongroup @ file:///home/conda/feedstock_root/build_artifacts/exceptiongroup_1763918002538/work
+executing @ file:///home/conda/feedstock_root/build_artifacts/executing_1756729339227/work
+Farama-Notifications==0.0.6
+fastjsonschema @ file:///opt/miniconda3/conda-bld/python-fastjsonschema_1763718698357/work
+filelock==3.29.0
+Flask==3.1.3
+flatbuffers==25.12.19
+flax==0.7.5
+fonttools==4.62.1
+fsspec==2026.4.0
+gast==0.7.0
+gitdb==4.0.12
+GitPython==3.1.49
+google-pasta==0.2.0
+grpcio==1.80.0
+gym==0.26.2
+gym-notices==0.1.0
+gymnasium==0.29.1
+h5py==3.14.0
+humanize==4.15.0
+idna==3.13
+ImageIO==2.37.3
+imageio-ffmpeg==0.6.0
+importlib_metadata==9.0.0
+importlib_resources==7.1.0
+ipykernel @ file:///Users/runner/miniforge3/conda-bld/bld/rattler-build_ipykernel_1770566135/work
+ipython @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_ipython_1748711175/work
+itsdangerous==2.2.0
+jax==0.4.20
+jaxlib==0.4.20
+jedi @ file:///home/conda/feedstock_root/build_artifacts/jedi_1733300866624/work
+Jinja2==3.1.6
+joblib==1.5.3
+jsonschema @ file:///Users/ec2-user/croot/jsonschema_1767955647776/work
+jsonschema-specifications @ file:///opt/miniconda3/conda-bld/jsonschema-specifications_1762788415266/work
+jupyter_client @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_jupyter_client_1767954655/work
+jupyter_core @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_jupyter_core_1760643864/work
+keras==3.12.1
+kiwisolver==1.5.0
+libclang==18.1.1
+lz4==4.4.5
+markdown-it-py==4.0.0
+MarkupSafe==3.0.3
+matplotlib==3.10.9
+matplotlib-inline @ file:///home/conda/feedstock_root/build_artifacts/matplotlib-inline_1761214490209/work
+mdurl==0.1.2
+ml_collections==1.1.0
+ml_dtypes==0.5.4
+mpmath==1.3.0
+msgpack==1.1.2
+namex==0.1.0
+narwhals==2.20.0
+nbformat @ file:///private/var/folders/nz/j6p8yfhx1mv_0grj5xl4650h0000gp/T/abs_2cv_qoc1gw/croot/nbformat_1728049423516/work
+nest_asyncio @ file:///home/conda/feedstock_root/build_artifacts/nest-asyncio_1733325553580/work
+networkx==3.4.2
+numpy==1.26.4
+-e git+https://github.com/Liuzeyi25/HILRL-A1X.git@d2f78c02de3651a3891b20eb17d680da450602b2#egg=octo&subdirectory=octo
+open3d==0.19.0
+opencv-python==4.11.0.86
+opt_einsum==3.4.0
+optax==0.2.2
+optree==0.19.1
+orbax-checkpoint==0.5.16
+packaging==26.0
+pandas==2.3.3
+parso @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_parso_1777722955/work
+pexpect @ file:///home/conda/feedstock_root/build_artifacts/pexpect_1733301927746/work
+pickleshare @ file:///home/conda/feedstock_root/build_artifacts/pickleshare_1733327343728/work
+pillow==12.2.0
+platformdirs @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_platformdirs_1775741140/work
+plotly==6.7.0
+prompt_toolkit @ file:///home/conda/feedstock_root/build_artifacts/prompt-toolkit_1756321756983/work
+protobuf==7.34.1
+psutil @ file:///opt/miniconda3/conda-bld/psutil_1761896322276/work
+ptyprocess @ file:///home/conda/feedstock_root/build_artifacts/ptyprocess_1733302279685/work/dist/ptyprocess-0.7.0-py2.py3-none-any.whl#sha256=92c32ff62b5fd8cf325bec5ab90d7be3d2a8ca8c8a3813ff487a8d2002630d1f
+pure_eval @ file:///home/conda/feedstock_root/build_artifacts/pure_eval_1733569405015/work
+pydantic==2.13.3
+pydantic_core==2.46.3
+Pygments @ file:///home/conda/feedstock_root/build_artifacts/pygments_1774796700044/work
+pyparsing==3.3.2
+pyquaternion==0.9.9
+python-dateutil @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_python-dateutil_1751104122/work
+pytz==2026.2
+PyYAML==6.0.3
+pyzmq @ file:///opt/miniconda3/conda-bld/pyzmq_1762375617494/work
+referencing @ file:///opt/miniconda3/conda-bld/referencing_1762536884676/work
+requests==2.33.1
+retrying==1.4.2
+rich==15.0.0
+rpds-py @ file:///opt/miniconda3/conda-bld/rpds-py_1762366479235/work
+scikit-learn==1.7.2
+scipy==1.12.0
+seaborn==0.13.2
+sentry-sdk==2.58.0
+-e git+https://github.com/Liuzeyi25/HILRL-A1X.git@d2f78c02de3651a3891b20eb17d680da450602b2#egg=serl_launcher&subdirectory=serl_launcher
+simplejson==4.1.1
+six @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_six_1753199211/work
+smmap==5.0.3
+stack_data @ file:///home/conda/feedstock_root/build_artifacts/stack_data_1733569443808/work
+sympy==1.14.0
+tensorflow==2.21.0
+tensorflow-probability==0.25.0
+tensorstore==0.1.78
+termcolor==3.3.0
+tf_keras==2.21.0
+threadpoolctl==3.6.0
+toolz==1.1.0
+torch==2.11.0
+torchvision==0.26.0
+tornado @ file:///Users/ec2-user/croot/tornado_1774303638441/work
+tqdm==4.67.3
+traitlets @ file:///home/conda/feedstock_root/build_artifacts/traitlets_1733367359838/work
+typing==3.7.4.3
+typing-inspection==0.4.2
+typing_extensions @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_typing_extensions_1756220668/work
+tzdata==2026.2
+urllib3==2.6.3
+uvloop==0.22.1
+wandb==0.26.1
+wcwidth @ file:///home/conda/feedstock_root/build_artifacts/wcwidth_1777744409267/work
+Werkzeug==3.1.8
+wrapt==2.1.2
+zipp==3.23.1
+zmq==0.0.0

@@ -1,4 +1,8 @@
 tests/debug_dataset/bridge_dataset/1.0.0/dataset_statistics_*.json
+
+# 绘图相关代码，不参与同步
+figure_script/
+paper_figure/
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]

@@ -557,6 +557,7 @@ def learner_bc(
             actor_info   = {f"actor/{k}":   v for k, v in update_info.items()
                             if k.startswith(("actor_loss", "rlpd_actor",
                                              "bc_loss",           # ← BC 损失
+                                             "repulsion_loss",    # ← 排斥项
                                              "entropy", "temperature",
                                              "action_distance",   # ← 新增监控指标
                                              ))}
@@ -569,7 +570,7 @@ def learner_bc(
                 "rewards", "q_human", "q_policy", "q_gap", "A_cf_raw", "A_cf_batch",
                 "pref_match",
                 # BC 版 actor 前缀（替换 contrastive_loss / log_prob_* / pref_action_l2）
-                "actor_loss", "rlpd_actor", "bc_loss", "action_distance",
+                "actor_loss", "rlpd_actor", "bc_loss", "repulsion_loss", "action_distance",
                 "entropy", "temperature",
                 "use_correction",
             )
