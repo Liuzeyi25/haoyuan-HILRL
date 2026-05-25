@@ -1,105 +1,35 @@
-# ConRFT: A Reinforced Fine-tuning Method for VLA Models via Consistency Policy
+# Preference-Calibrated Human-in-the-Loop Reinforcement Learning for Robotic Manipulation
 
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Static Badge](https://img.shields.io/badge/Project-Page-a)](https://cccedric.github.io/conrft/)
+This repository contains the codebase for our CoRL 2026 paper submission:
 
-We provide examples to fine-tune Octo, on the top of [HIL-SERL](https://github.com/rail-berkeley/hil-serl) that provides the base environment to perform robotic manipulation tasks with human interventions. The following sections describe how to use our code. 
+Preference-Calibrated Human-in-the-Loop Reinforcement Learning for Robotic Manipulation
 
+The project focuses on human-in-the-loop reinforcement learning for robotic manipulation, including training code, robot infrastructure, experiment scripts, and analysis utilities.
 
-**Table of Contents**
-- [ConRFT: A Reinforced Fine-tuning Method for VLA Models via Consistency Policy](#conrft-a-reinforced-fine-tuning-method-for-vla-models-via-consistency-policy)
-  - [🛠️ Installation Instructions](#️-installation-instructions)
-  - [💻 Overview and Code Structure](#-overview-and-code-structure)
-  - [✉️ Contact](#️-contact)
-  - [🙏 Acknowledgement](#-acknowledgement)
-  - [📝 Citation](#-citation)
+## Repository Overview
 
-## 🛠️ Installation Instructions
-1. **Setup Conda Environment:**
-    create an environment with
-    ```bash
-    conda create -n conrft python=3.10
-    ```
+- [examples](examples): training scripts, data collection utilities, and experiment entry points
+- [serl_launcher](serl_launcher): learning algorithms, agent implementations, and training infrastructure
+- [serl_robot_infra](serl_robot_infra): robot-side infrastructure and environment interfaces
+- [octo](octo): local Octo code dependency used in this workspace
+- [scripts](scripts): standalone utilities for evaluation and data processing
+- [Gello](Gello): teleoperation and hardware-related components
 
-2. **Install Jax as follows:**
-    - For CPU (not recommended):
-        ```bash
-        pip install --upgrade "jax[cpu]"
-        ```
+## Getting Started
 
-    - For GPU:
-        ```bash
-        pip install --upgrade "jax[cuda11_pip]==0.4.20" -f https://storage.googleapis.com/jax-releases/jax_cuda_releases.html
-        ```
-    - See the [Jax Github page](https://github.com/google/jax) for more details on installing Jax.
+For environment setup and experiment details, see the following files:
 
-3. **Install the Octo**
-    ```bash
-    git clone git@github.com:cccedric/octo.git
-    cd octo
-    pip install -e .
-    pip install -r requirements.txt
-    ```
-    **Note**: This is a personalized fork of Octo, adding custom functions while preserving its core capabilities for general-purpose robotic manipulation.
+- [environment.yml](environment.yml)
+- [EXPERIMENT_GUIDE.md](EXPERIMENT_GUIDE.md)
+- [HIL_SERL_IMPLEMENTATION_GUIDE.md](HIL_SERL_IMPLEMENTATION_GUIDE.md)
+- [HGDAGGER_GUIDE.md](HGDAGGER_GUIDE.md)
+- [TROUBLESHOOTING_A1X.md](TROUBLESHOOTING_A1X.md)
 
-4. **Install the serl_launcher**
-    ```bash
-    cd serl_launcher
-    pip install -e .
-    pip install -r requirements.txt
-    ```
+## Status
 
-5. **Install for serl_robot_infra** 
-   
-   Please refer to the [README](./serl_robot_infra/README.md) in the `serl_robot_infra` directory for installation instructions and details on operating the Franka robot arm. This document includes guidance on setting up the impedance-based [serl_franka_controllers](https://github.com/rail-berkeley/serl_franka_controllers). After completing the installation, you should be able to start the robot server and interact with the `franka_env` gym for hardware control.
+This repository is an active research codebase prepared for the CoRL 2026 submission. Some components are experimental and may depend on specific hardware, local datasets, or internal runtime settings.
 
+## License
 
-## 💻 Overview and Code Structure
-
-We offers a set of code for fine-tuning Octo in robotic manipulation tasks. The approach's pipeline consists of an actor thread and a learner thread, both of which interact with the robot gym environment. These two threads operate asynchronously, with data transmitted from the actor to the learner node over the network using [agentlace](https://github.com/youliangtan/agentlace). The learner thread periodically updates the policy and syncs it with the actor. 
-
-**Table for code structure**
-
-| Code Directory | Description |
-| --- | --- |
-| examples | Scripts for policy training, demonstration data collection, reward classifier training |
-| serl_launcher | Main code for Agent Training |
-| serl_launcher.agents | Agent Policies (e.g. SAC, BC) |
-| serl_launcher.wrappers | Gym env wrappers |
-| serl_launcher.data | Replay buffer and data store |
-| serl_launcher.vision | Vision related models and utils |
-| serl_robot_infra | Robot infra for running with real robots |
-| serl_robot_infra.robot_servers | Flask server for sending commands to robot via ROS |
-| serl_robot_infra.franka_env | Gym env for Franka robot |
-
-We provide a step-by-step guide in [franka_walkthrough](/docs/franka_walkthrough.md) to fine-tune VLA with ConRFT on a Franka robot.
-
-## ✉️ Contact
-For any questions, please feel free to email [chenyuhui2022@ia.ac.cn](mailto:chenyuhui2022@ia.ac.cn).
-
-## 🙏 Acknowledgement
-Our code is built upon [CPQL](https://github.com/cccedric/cpql/), [Octo](https://github.com/octo-models/octo), [HIL-SERL](https://github.com/rail-berkeley/hil-serl). We thank all these authors for their nicely open sourced code and their great contributions to the community.
-
-## 📝 Citation
-
-If you find our research helpful and would like to reference it in your work, please consider using one of the following citations, depending on the format that best suits your needs:
-
-For the Arxiv version:
-```bibtex
-@article{chen2025conrft,
-  title={ConRFT: A Reinforced Fine-tuning Method for VLA Models via Consistency Policy},
-  author={Chen, Yuhui and Tian, Shuai and Liu, Shugao and Zhou, Yingting and Li, Haoran and Zhao, Dongbin},
-  journal={arXiv preprint arXiv:2502.05450},
-  year={2025}
-}
-```
-Or, for citing our work presented at the conference of RSS 2025:
-```bibtex
-@inproceedings{chen2025conrft, 
-    title={ConRFT: A Reinforced Fine-tuning Method for VLA Models via Consistency Policy}, 
-    author={Yuhui Chen and Shuai Tian and Shugao Liu and Yingting Zhou and Haoran Li and Dongbin Zhao}, 
-    booktitle={Proceedings of Robotics: Science and Systems, {RSS} 2025, Los Angeles, CA, USA, Jun 21-25, 2025}, 
-    doi={10.15607/RSS.2025.XXI.019
-} 
-```
+This project is released under the Apache 2.0 License. See [LICENSE](LICENSE) for details.
 
