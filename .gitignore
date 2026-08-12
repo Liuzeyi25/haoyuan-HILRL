@@ -1,9 +1,56 @@
 tests/debug_dataset/bridge_dataset/1.0.0/dataset_statistics_*.json
 
-# 绘图相关代码，不参与同步
-figure_script/
-paper_figure/
-scripts/
+# Local analysis and paper-preparation material (never publish with a
+# double-blind artifact).
+/figure_script/
+/paper_figure/
+/scripts/
+/rebuttal_exp/
+/tmp/
+/*.pdf
+/RLIF/
+/mile-code/
+/octo_model/
+/examples/sum_wandb_actor_steps.py
+/push_to_github.sh
+/pull_from_github.sh
+/train_progress_model.sh
+.DS_Store
+**/.DS_Store
+
+# Machine-generated environment snapshots. Keep the curated environment files
+# in the repository, but not workstation-specific freezes/snapshots.
+/requirements_freeze.txt
+/environment20*.yml
+
+# Internal experiment notes and convenience READMEs. The repository-level
+# README and package READMEs remain trackable.
+/test_md_docs/
+/examples/experiments/**/*.md
+/examples/experiments/**/*.sh
+/serl_robot_infra/A1X_*.md
+/serl_robot_infra/franka_env/robots/test_scripts/
+/serl_robot_infra/franka_env/envs/*.txt
+
+# Local test/vendor workspaces and scratch copies.
+/examples/test_script/
+**/* copy.*
+**/*origin.py
+**/*_bak.py
+**/config20*.py
+**/wrappers_20*.py
+
+# Generated experiment state. These files can contain local paths, hostnames,
+# run identifiers, timestamps, and unpublished measurements.
+/examples/experiments/*/conrft/
+/examples/experiments/*/hilserl/
+/examples/experiments/*/checkpoints*/
+/examples/experiments/*/demo_data/
+/examples/experiments/*/progress_model/
+/examples/experiments/*/buffer/
+**/logs/
+**/diag_batches/
+**/mc_returns/
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
@@ -129,6 +176,8 @@ celerybeat.pid
 
 # Environments
 .env
+.env.*
+!.env.example
 .venv
 venv/
 ENV/
@@ -167,7 +216,8 @@ cython_debug/
 #.idea/
 
 .ipynb_checkpoints/
-wandb
+wandb/
+**/wandb/
 *.png
 *.pth
 *.pt
@@ -181,8 +231,4 @@ datasets/debug_dataset/bridge_dataset/1.0.0/action_*
 examples/experiments/a1x_pick_banana/demo_data/
 /examples/experiments/a1x_pick_banana/conrft/
 
-./examples/test_script/
-
 .conda
-
-/home/dungeon_master/conrft/examples/test_script/

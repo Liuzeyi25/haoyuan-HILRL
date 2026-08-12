@@ -47,8 +47,8 @@ class DefaultEnvConfig:
 
     SERVER_URL: str = "http://127.0.0.1:5000/"
     REALSENSE_CAMERAS: Dict = {
-        "wrist_1": "130322274175",
-        "wrist_2": "127122270572",
+        "wrist_1": os.environ.get("WRIST_CAMERA_SERIAL", "WRIST_CAMERA_SERIAL"),
+        "wrist_2": os.environ.get("SIDE_CAMERA_SERIAL", "SIDE_CAMERA_SERIAL"),
     }
     IMAGE_CROP: dict[str, callable] = {}
     TARGET_POSE: np.ndarray = np.zeros((6,))

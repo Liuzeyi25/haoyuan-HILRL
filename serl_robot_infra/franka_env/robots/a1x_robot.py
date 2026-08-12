@@ -24,7 +24,7 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 try:
-    from a1_x_kenimetic_haoyuan import A1Kinematics
+    from a1_x_kinematics import A1Kinematics
     HAS_A1_KINEMATICS = True
 except ImportError:
     HAS_A1_KINEMATICS = False
@@ -151,7 +151,7 @@ class A1XRobot:
     EEF control uses CuRobo IK to convert Cartesian deltas to joint commands.
     """
 
-    URDF_PATH = "/home/dungeon_master/A1_X/arm/install/mobiman/share/mobiman/urdf/A1X/urdf/a1x.urdf"
+    URDF_PATH = os.environ.get("A1X_URDF_PATH")
 
     def __init__(
         self,

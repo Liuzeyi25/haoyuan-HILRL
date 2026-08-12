@@ -6,7 +6,6 @@ import tensorflow as tf
 import datetime
 from functools import partial
 import os
-import os.path as osp
 
 from absl import app, flags, logging
 from flax.traverse_util import flatten_dict
@@ -18,11 +17,11 @@ import optax
 import tqdm
 import wandb
 
-import octo
 from octo.data.dataset import make_interleaved_dataset
 from octo.data.oxe import make_oxe_dataset_kwargs_and_weights
 from octo.model.octo_model import OctoModel
 from octo.utils import jax_utils
+from octo.utils.privacy import sanitize_metadata
 from octo.utils.spec import ModuleSpec
 from octo.utils.train_callbacks import (
     RolloutVisualizationCallback,
@@ -56,6 +55,8 @@ config_flags.DEFINE_config_file(
 
 def main(_):
     jax_utils.initialize_compilation_cache()
+    os.environ.setdefault("WANDB_DISABLE_GIT", "true")
+    os.environ.setdefault("WANDB_DISABLE_CODE", "true")
 
     assert FLAGS.config.dataset_kwargs.batch_size % jax.device_count() == 0
     assert FLAGS.config.viz_kwargs.eval_batch_size % jax.device_count() == 0
@@ -82,9 +83,10 @@ def main(_):
 
     # set up wandb and logging
     if FLAGS.config.get("wandb_resume_id", None) is None:
+        safe_wandb_config = sanitize_metadata(FLAGS.config.to_dict())
         name = format_name_with_config(
             FLAGS.name,
-            FLAGS.config.to_dict(),
+            safe_wandb_config,
         )
         wandb_id = "{name}_{time}".format(
             name=name,
@@ -93,10 +95,15 @@ def main(_):
         wandb_id = jax_utils.host_broadcast_str(wandb_id)
         if jax.process_index() == 0:
             wandb.init(
-                config=FLAGS.config.to_dict(),
+                config=safe_wandb_config,
                 id=wandb_id,
                 name=name,
-                mode="disabled" if FLAGS.debug else None,
+                mode=(
+                    "disabled"
+                    if FLAGS.debug
+                    else os.environ.get("WANDB_MODE", "disabled")
+                ),
+                settings=wandb.Settings(disable_git=True, _disable_stats=True),
                 **FLAGS.config.wandb,
             )
 
@@ -109,7 +116,9 @@ def main(_):
             )
             logging.info("Saving to %s", save_dir)
             if jax.process_index() == 0:
-                wandb.config.update(dict(save_dir=save_dir), allow_val_change=True)
+                wandb.config.update(
+                    sanitize_metadata(dict(save_dir=save_dir)), allow_val_change=True
+                )
         else:
             save_dir = None
             logging.info("save_dir not passed in, not saving checkpoints")
@@ -122,14 +131,11 @@ def main(_):
                 id=wandb_run.id,
                 entity=wandb_run.entity,
                 resume="must",
+                settings=wandb.Settings(disable_git=True, _disable_stats=True),
             )
         save_dir = wandb_run.config["save_dir"]
         logging.info("Resuming run %s", FLAGS.config.wandb_resume_id)
     save_callback = SaveCallback(save_dir)
-
-    if jax.process_index() == 0:
-        codebase_directory = osp.abspath(osp.join(osp.dirname(octo.__file__), ".."))
-        wandb.run.log_code(codebase_directory)
 
     # set up text tokenization (this needs to happen after batching but before sharding)
     if FLAGS.config.text_processor is None:

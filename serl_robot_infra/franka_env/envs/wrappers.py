@@ -2111,7 +2111,7 @@ class GelloIntervention(gym.ActionWrapper):
         Convert A1_X joint positions to Gello joint positions using inverse mapping.
         
         使用 A1XRobot._map_from_a1x() 方法进行范围线性映射。
-        这是从旧代码 wrappers_20260125.py 移植的正确映射方法。
+        这是从旧版 wrapper 移植的范围映射方法。
         
         Args:
             a1x_joints: A1_X joint positions [7] (6 arm joints + 1 gripper)

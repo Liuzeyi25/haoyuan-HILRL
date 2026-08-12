@@ -297,7 +297,7 @@ def actor(tasks, agent, data_store, intvn_data_store, env, sampling_rng):
                 actions = np.asarray(jax.device_get(actions))
                 # 裁剪 action 到 action_space 范围内（从 env config 读取）
                 # actions = np.clip(actions, env.action_space.low, env.action_space.high)
-                # actions = actions * env.action_scale # haoyuan
+                # actions = actions * env.action_scale  # optional task-specific scaling
                 # 🔍 Debug: 打印 action shape
                 if step % 100 == 0:
                     print_green(f"[Actor] Step {step}: actions shape = {actions.shape}")

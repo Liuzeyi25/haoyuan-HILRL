@@ -3,10 +3,10 @@
 合并多个轨迹文件为单个预训练数据文件
 
 使用方法：
-   cd /home/dungeon_master/conrft/examples/
+   cd <repo-root>/examples/
    python merge_trajectories.py \
-       //home/dungeon_master/liuzeyi/HILRL-A1X/examples/experiments/a1x_pick_banana/demo_data/20260427 \
-       //home/dungeon_master/liuzeyi/HILRL-A1X/examples/experiments/a1x_pick_banana/demo_data/20260427/traj_20.pkl 
+       experiments/a1x_pick_banana/demo_data/<date> \
+       experiments/a1x_pick_banana/demo_data/<date>/merged.pkl
 
 """
 import pickle as pkl

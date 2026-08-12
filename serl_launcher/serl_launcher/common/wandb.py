@@ -1,11 +1,28 @@
 import datetime
+import os
 import tempfile
+from collections.abc import Mapping
 from copy import copy
-from socket import gethostname
 
 import absl.flags as flags
 import ml_collections
 import wandb
+
+
+_SENSITIVE_KEY_PARTS = ("api_key", "password", "secret", "token")
+
+
+def _sanitize_metadata(value, key=""):
+    """Remove machine-local paths and credentials before sending W&B metadata."""
+    if any(part in key.lower() for part in _SENSITIVE_KEY_PARTS):
+        return "<redacted>"
+    if isinstance(value, Mapping):
+        return {k: _sanitize_metadata(v, str(k)) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_sanitize_metadata(item, key) for item in value]
+    if isinstance(value, str) and os.path.isabs(os.path.expanduser(value)):
+        return f"<local-path>/{os.path.basename(value)}"
+    return value
 
 
 def _recursive_flatten_dict(d: dict):
@@ -27,7 +44,7 @@ class WandBLogger(object):
         config = ml_collections.ConfigDict()
         config.project = "serl_launcher"  # WandB Project Name
         config.entity = ml_collections.config_dict.FieldReference(None, field_type=str)
-        # Which entity to log as (default: your own user)
+        # No entity is embedded in the artifact; configure one externally.
         config.exp_descriptor = ""  # Run name (doesn't have to be unique)
         # Unique identifier for run (will be automatically generated unless
         # provided)
@@ -57,15 +74,10 @@ class WandBLogger(object):
         if wandb_output_dir is None:
             wandb_output_dir = tempfile.mkdtemp()
 
-        self._variant = copy(variant)
-
-        if "hostname" not in self._variant:
-            self._variant["hostname"] = gethostname()
-
-        if debug:
-            mode = "disabled"
-        else:
-            mode = "online"
+        self._variant = _sanitize_metadata(copy(variant))
+        mode = "disabled" if debug else os.environ.get("WANDB_MODE", "disabled")
+        os.environ.setdefault("WANDB_DISABLE_GIT", "true")
+        os.environ.setdefault("WANDB_DISABLE_CODE", "true")
 
         self.run = wandb.init(
             config=self._variant,
@@ -75,8 +87,9 @@ class WandBLogger(object):
             tags=self.config.tag,
             dir=wandb_output_dir,
             id=self.config.experiment_id,
-            save_code=True,
+            save_code=False,
             mode=mode,
+            settings=wandb.Settings(disable_git=True, _disable_stats=True),
         )
 
         if flags.FLAGS.is_parsed():
@@ -86,7 +99,7 @@ class WandBLogger(object):
         for k in flag_dict:
             if isinstance(flag_dict[k], ml_collections.ConfigDict):
                 flag_dict[k] = flag_dict[k].to_dict()
-        wandb.config.update(flag_dict)
+        wandb.config.update(_sanitize_metadata(flag_dict))
 
     def log(self, data: dict, step: int = None):
         data_flat = _recursive_flatten_dict(data)

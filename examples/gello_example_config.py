@@ -5,6 +5,8 @@ This shows how to integrate Gello teleoperation into your environment
 using the Wrapper pattern, just like SpacemouseIntervention.
 """
 
+import os
+
 from franka_env.envs.wrappers import (
     Quat2EulerWrapper,
     GelloIntervention,  # NEW: Gello wrapper
@@ -20,7 +22,7 @@ class GelloExampleConfig:
     """Example configuration using GelloIntervention."""
     
     # Gello device configuration
-    gello_port = "/dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter_FTA7NNNU-if00-port0"
+    gello_port = os.environ.get("GELLO_PORT", "")
     
     # Task parameters
     task_desc = "Pick up the banana"

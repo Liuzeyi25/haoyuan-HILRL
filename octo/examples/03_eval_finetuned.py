@@ -16,6 +16,7 @@ To run this script, run:
     python3 03_eval_finetuned.py --finetuned_path=<path_to_finetuned_aloha_checkpoint>
 """
 from functools import partial
+import os
 import sys
 
 from absl import app, flags, logging
@@ -41,8 +42,15 @@ flags.DEFINE_string(
 
 
 def main(_):
+    os.environ.setdefault("WANDB_DISABLE_GIT", "true")
+    os.environ.setdefault("WANDB_DISABLE_CODE", "true")
     # setup wandb for logging
-    wandb.init(name="eval_aloha", project="octo")
+    wandb.init(
+        name="eval_aloha",
+        project="octo",
+        mode=os.environ.get("WANDB_MODE", "disabled"),
+        settings=wandb.Settings(disable_git=True, _disable_stats=True),
+    )
 
     # load finetuned model
     logging.info("Loading finetuned model...")

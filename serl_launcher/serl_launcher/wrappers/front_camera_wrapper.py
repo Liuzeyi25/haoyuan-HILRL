@@ -1,4 +1,5 @@
 import queue
+import os
 import threading
 import gymnasium as gym
 from gymnasium.core import Env
@@ -43,7 +44,13 @@ class NewFrontCameraWrapper(gym.ObservationWrapper):
         # })
         self.front_obs = None
         self.cap = VideoCapture(
-                RSCapture(name="side", serial_number="128422272758", depth=False)
+                RSCapture(
+                    name="side",
+                    serial_number=os.environ.get(
+                        "CLASSIFIER_CAMERA_SERIAL", "CLASSIFIER_CAMERA_SERIAL"
+                    ),
+                    depth=False,
+                )
             )
         # self.img_queue = queue.Queue()
         # self.displayer = ImageDisplayer(self.img_queue, "reward_image")

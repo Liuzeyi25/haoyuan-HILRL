@@ -33,7 +33,7 @@ try:
     if project_root not in sys.path:
         sys.path.insert(0, project_root)
     
-    from a1_x_kenimetic_haoyuan import A1Kinematics
+    from a1_x_kinematics import A1Kinematics
     HAS_CUROBO_IK = True
     print("✅ CuRobo IK available")
 except ImportError as e:
@@ -82,7 +82,7 @@ class A1XRobotZMQNode(Node):
                 self.get_logger().info("🚀 Initializing CuRobo IK solver...")
                 try:
                     self.curobo_ik_solver = A1Kinematics(
-                        urdf_file="/home/dungeon_master/A1_X/arm/install/mobiman/share/mobiman/urdf/A1X/urdf/a1x.urdf",
+                        urdf_file=os.environ.get("A1X_URDF_PATH"),
                         base_link="base_link",
                         ee_link="arm_link6"
                     )
@@ -236,7 +236,10 @@ class A1XRobotZMQNode(Node):
             self.get_logger().warn("FK solver disabled: Pinocchio not available")
             return
         
-        urdf_path = '/home/dungeon_master/A1_X/arm/install/mobiman/share/mobiman/urdf/A1X/urdf/a1x.urdf'
+        urdf_path = os.environ.get("A1X_URDF_PATH")
+        if not urdf_path:
+            self.get_logger().warn("FK solver disabled: set A1X_URDF_PATH")
+            return
         try:
             self._fk_model = pin.buildModelFromUrdf(urdf_path)
             self._fk_data = self._fk_model.createData()
@@ -591,7 +594,7 @@ class A1XRobotZMQNode(Node):
         
         # Publish gripper command separately - Float32 with range 0-100mm
         if gripper_position is not None:
-            # haoyuan print - 🚀 高频循环中禁用
+            # Avoid printing in this high-frequency loop.
             # print(gripper_position)
             gripper_msg = Float32()
             gripper_msg.data = float(gripper_position)

@@ -1,7 +1,7 @@
 ###
 ###```
-###  cd conrft
-# ``python /home/luka/Haoyuan/Safevla_RL/examples/record_demos_octo_manual_new.py \\n    --exp_name a1x_pick_banana \\n    --successes_needed 10`
+###  cd <repo-root>/examples
+# ``python record_demos_octo_manual_new.py --exp_name a1x_pick_banana --successes_needed 10``
 ###
 import os
 from tqdm import tqdm
@@ -25,7 +25,7 @@ flags.DEFINE_integer("successes_needed", 20,
 flags.DEFINE_float("reward_scale", 1.0, "reward_scale ")
 flags.DEFINE_float("reward_bias", 0.0, "reward_bias")
 flags.DEFINE_string(
-    "demo_data_subdir", "20260208", 
+    "demo_data_subdir", "run",
     "Subdirectory name under demo_data for saving trajectories.")
 
 

@@ -1,4 +1,5 @@
 import wandb
+from collections.abc import Mapping
 from ml_collections import ConfigDict
 from ml_collections.config_flags import config_flags
 from ml_collections.config_dict import config_dict
@@ -9,7 +10,6 @@ import uuid
 import tempfile
 import os
 from copy import copy
-from socket import gethostname
 import cloudpickle as pickle
 import time
 from collections import deque
@@ -18,6 +18,22 @@ from typing import Optional
 import numpy as np
 
 import gymnasium as gym
+
+
+_SENSITIVE_KEY_PARTS = ("api_key", "password", "secret", "token")
+
+
+def _sanitize_metadata(value, key=""):
+    """Remove machine-local paths and credentials before sending W&B metadata."""
+    if any(part in key.lower() for part in _SENSITIVE_KEY_PARTS):
+        return "<redacted>"
+    if isinstance(value, Mapping):
+        return {k: _sanitize_metadata(v, str(k)) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_sanitize_metadata(item, key) for item in value]
+    if isinstance(value, str) and os.path.isabs(os.path.expanduser(value)):
+        return f"<local-path>/{os.path.basename(value)}"
+    return value
 
 class WandBLogger(object):
 
@@ -53,10 +69,9 @@ class WandBLogger(object):
             self.config.output_dir = os.path.join(self.config.output_dir, self.config.experiment_id)
             os.makedirs(self.config.output_dir, exist_ok=True)
 
-        self._variant = copy(variant)
-
-        if 'hostname' not in self._variant:
-            self._variant['hostname'] = gethostname()
+        self._variant = _sanitize_metadata(copy(variant))
+        os.environ.setdefault("WANDB_DISABLE_GIT", "true")
+        os.environ.setdefault("WANDB_DISABLE_CODE", "true")
 
         if self.config.random_delay > 0:
             time.sleep(np.random.uniform(0, self.config.random_delay))
@@ -66,15 +81,20 @@ class WandBLogger(object):
             config=self._variant,
             project=self.config.project,
             dir=self.config.output_dir,
-            entity=config.entity,
+            entity=self.config.entity,
             id=self.config.experiment_id,
             anonymous=self.config.anonymous,
             notes=self.config.notes,
             settings=wandb.Settings(
                 start_method="thread",
                 _disable_stats=True,
+                disable_git=True,
             ),
-            mode='online' if self.config.online else 'offline',
+            mode=(
+                os.environ.get("WANDB_MODE", "disabled")
+                if self.config.online
+                else "disabled"
+            ),
         )
 
     def log(self, *args, **kwargs):

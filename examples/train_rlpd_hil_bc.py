@@ -652,6 +652,7 @@ def main(_):
 
     # 注入 HIL 超参（与 train_rlpd_hil.py 相同，bc_action_clip_eps 可选覆盖）
     hil_config = dict(agent.config)
+    hil_config["epsilon"] = FLAGS.epsilon
     hil_config["contrastive_coef"] = FLAGS.contrastive_coef
     hil_config["flat_alpha_correction"] = FLAGS.flat_alpha_correction
     # bc_action_clip_eps 默认 1e-2，可通过 agent.config 覆盖（此处不新增 flag）
@@ -758,7 +759,8 @@ def main(_):
             "[ACTIVE] HIL-SERL BC (pre-tanh MSE)",
             [
                 f"alpha_lambda         = {FLAGS.alpha_lambda}",
-                f"bc_coef (β)          = {FLAGS.contrastive_coef}  (复用 contrastive_coef flag)",
+                f"epsilon (repulsion)  = {FLAGS.epsilon}",
+                f"bc_coef              = {FLAGS.contrastive_coef}",
                 f"bc_post_steps        = {FLAGS.bc_post_steps}  (干预后附加 BC 引导的步数)",
                 f"preference_batch     = {FLAGS.preference_batch_size}",
                 f"suboptimal_window    = {FLAGS.suboptimal_window}",

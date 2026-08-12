@@ -13,9 +13,9 @@ P(o, s) → 进度值 ∈ [0, 1]
   Phase 2: 仅训练 MLP head，使用 MC / TD / 进度 三种损失
   Phase 3: 评估 buffer 中 30 条成功轨迹并可视化
 
-数据：segmentation/liuzeyi_data/insert_block/demo_data/20260228
+数据：examples/experiments/insert_block/demo_data/<date>
         （10 条纯人类 demo，全部成功，末尾 reward=1.0）
-评估：segmentation/liuzeyi_data/insert_block/buffer/buffer
+评估：examples/experiments/insert_block/buffer
         （取前 30 条 reward>=1.0 的成功轨迹）
 """
 from __future__ import annotations
@@ -1266,8 +1266,8 @@ def parse_args() -> argparse.Namespace:
         description="训练进度估计模型 P(o, s) → [0, 1]"
     )
     # 路径
-    p.add_argument("--demo_dir",    default="segmentation/liuzeyi_data/insert_block/demo_data/20260228")
-    p.add_argument("--buffer_dir",  default="segmentation/liuzeyi_data/insert_block/buffer/buffer")
+    p.add_argument("--demo_dir",    default="examples/experiments/insert_block/demo_data")
+    p.add_argument("--buffer_dir",  default="examples/experiments/insert_block/buffer")
     p.add_argument("--output_dir",  default="VF_training/runs/progress_model")
     p.add_argument("--cache_path",  default="VF_training/runs/progress_model/demo_features.pt",
                    help="Phase1 特征缓存路径；若文件已存在则直接加载")

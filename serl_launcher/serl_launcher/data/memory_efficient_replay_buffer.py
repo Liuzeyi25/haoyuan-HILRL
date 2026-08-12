@@ -140,7 +140,23 @@ class MemoryEfficientReplayBuffer(ReplayBuffer):
                     else:
                         indx[i] = self.np_random.randint(len(self))
         else:
-            raise NotImplementedError()
+            # Ordered sampling is useful for algorithms whose definition is an
+            # epoch over every transition (for example MILE), rather than an
+            # indefinitely sampled replay stream.  Keep the same correctness
+            # guard used by random sampling: image stacks may not cross an
+            # episode boundary or a circular-buffer overwrite boundary.
+            indx = np.asarray(indx, dtype=np.int64)
+            if indx.ndim != 1 or len(indx) != batch_size:
+                raise ValueError(
+                    "Explicit replay indices must be a one-dimensional array "
+                    "whose length equals batch_size."
+                )
+            if np.any(indx < 0) or np.any(indx >= self._capacity):
+                raise IndexError("Explicit replay index is outside the buffer capacity.")
+            if not np.all(self._is_correct_index[indx]):
+                raise ValueError(
+                    "Explicit replay indices include invalid image-history slots."
+                )
 
         if keys is None:
             keys = self.dataset_dict.keys()
@@ -176,3 +192,10 @@ class MemoryEfficientReplayBuffer(ReplayBuffer):
                     batch["next_observations"][pixel_key] = obs_pixels[:, 1:, ...]
 
         return frozen_dict.freeze(batch)
+
+    def get_valid_indices(self) -> np.ndarray:
+        """Return storage indices safe for full-history ordered sampling."""
+        valid = self._is_correct_index.copy()
+        if len(self) < self._capacity:
+            valid[len(self) :] = False
+        return np.flatnonzero(valid).astype(np.int64)

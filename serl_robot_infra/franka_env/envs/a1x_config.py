@@ -1,4 +1,6 @@
 """Example configuration for A1_X robot environment."""
+import os
+
 import numpy as np
 from franka_env.envs.a1x_env import DefaultA1XEnvConfig
 
@@ -14,8 +16,14 @@ class PickAndPlaceA1XConfig(DefaultA1XEnvConfig):
     
     # Camera Configuration
     REALSENSE_CAMERAS = {
-        "wrist_1": {"serial_number": "130322274175", "dim": (640, 480)},
-        "wrist_2": {"serial_number": "127122270572", "dim": (640, 480)},
+        "wrist_1": {
+            "serial_number": os.environ.get("WRIST_CAMERA_SERIAL", "WRIST_CAMERA_SERIAL"),
+            "dim": (640, 480),
+        },
+        "wrist_2": {
+            "serial_number": os.environ.get("SIDE_CAMERA_SERIAL", "SIDE_CAMERA_SERIAL"),
+            "dim": (640, 480),
+        },
     }
     
     # Task Configuration - Joint Space

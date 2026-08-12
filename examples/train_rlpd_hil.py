@@ -2,8 +2,8 @@
 """
 train_rlpd_hil.py
 =================
-HIL-SERL 偏好引导强化学习训练脚本（Proposal 方法实现）
-基于 haoyuan-HILRLs/examples/train_rlpd.py 改写。
+HIL-SERL 偏好引导强化学习训练脚本（PACT 方法实现）
+基于本仓库的 examples/train_rlpd.py 改写。
 
 在原始 train_rlpd.py 基础上，新增三个协同模块：
 
@@ -83,9 +83,9 @@ flags.DEFINE_string("run_tag", "", "Optional tag for wandb run name.")
 
 # ── HIL-SERL Module 超参 ──────────────────────────────────────────────────
 flags.DEFINE_float(
-    "alpha_lambda", 3.0,
+    "alpha_lambda", 0.2,
     "次优片段位置感知衰减系数 λ。α(t)=exp(-λ*(t_i-t))，"
-    "λ=3 时 t_a 处≈0.05，t_i 处=1.0。",
+    "默认 λ=0.2，t_i 处=1.0。",
 )
 flags.DEFINE_boolean(
     "flat_alpha_correction", False,
@@ -93,8 +93,13 @@ flags.DEFINE_boolean(
     "False（默认）：保留 exp(-λ*(t_i-t)) 位置衰减。",
 )
 flags.DEFINE_float(
+    "epsilon", 1.0,
+    "偏好损失排斥项分母的保护项 ε："
+    "L_repulsion = E[1 / (||μ-a_policy||² + ε)]。",
+)
+flags.DEFINE_float(
     "contrastive_coef", 0.2,
-    "对比损失系数 β。总 Actor 损失 = L_RLPD + β * L_contrast。",
+    "偏好对比/BC 损失系数。",
 )
 flags.DEFINE_integer(
     "preference_batch_size", 16,
@@ -636,7 +641,7 @@ def learner(
     server.publish_network(agent.state.params)
     print_green("sent initial network to actor")
 
-    # 50/50 RLPD 采样迭代器（pack_obs=True 与 haoyuan-HILRL 保持一致）
+    # 50/50 RLPD 采样迭代器（pack_obs=True 与基线实现保持一致）
     replay_iterator = replay_buffer.get_iterator(
         sample_args={"batch_size": config.batch_size // 2, "pack_obs": True},
         device=sharding.replicate(),
@@ -837,6 +842,7 @@ def main(_):
 
     # [Module 2+3] 注入 HIL 超参到 agent.config
     hil_config = dict(agent.config)
+    hil_config["epsilon"] = FLAGS.epsilon
     hil_config["contrastive_coef"] = FLAGS.contrastive_coef
     hil_config["flat_alpha_correction"] = FLAGS.flat_alpha_correction
     agent = agent.replace(config=hil_config)
@@ -940,7 +946,8 @@ def main(_):
             "[ACTIVE] HIL-SERL CORRECTION",
             [
                 f"alpha_lambda         = {FLAGS.alpha_lambda}",
-                f"contrastive_coef (β) = {FLAGS.contrastive_coef}",
+                f"epsilon (repulsion)  = {FLAGS.epsilon}",
+                f"contrastive_coef     = {FLAGS.contrastive_coef}",
                 f"preference_batch     = {FLAGS.preference_batch_size}",
                 f"suboptimal_window    = {FLAGS.suboptimal_window}",
                 f"progress_model       = {FLAGS.progress_model_path or 'fallback'}",

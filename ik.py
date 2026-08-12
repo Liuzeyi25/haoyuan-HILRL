@@ -1,9 +1,10 @@
 class URDFInverseKinematics:
     def __init__(self, 
-                 urdf_file="/home/luka/Xuanyuanj/catkin_ws_rm/src/rm_robot/rm_description/urdf/RM65/rm_65.urdf",
+                 urdf_file=None,
                  base_link="base_link",
                  ee_link="Link6"):
-        
+        if not urdf_file:
+            raise ValueError("Pass the robot URDF path explicitly.")
         self.tensor_args = TensorDeviceType()
         self.robot_cfg = RobotConfig.from_basic(urdf_file, base_link, ee_link, self.tensor_args)
         

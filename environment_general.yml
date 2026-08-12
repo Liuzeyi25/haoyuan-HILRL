@@ -175,4 +175,3 @@ dependencies:
       - wrapt==2.1.2
       - zipp==3.23.1
       - zmq==0.0.0
-prefix: /opt/miniconda3/envs/general

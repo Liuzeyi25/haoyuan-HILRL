@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+import os
 import time
 import torch
 import numpy as np
@@ -39,11 +40,15 @@ except ImportError:
 class URDFInverseKinematics:
     def __init__(
         self,
-        urdf_file="/home/dungeon_master/A1_X/arm/install/mobiman/share/mobiman/urdf/A1X/urdf/a1x.urdf",
+        urdf_file=None,
         base_link="base_link",
         ee_link="arm_link6",  # 固定为 arm_link6
     ):
-        
+        urdf_file = urdf_file or os.environ.get("A1X_URDF_PATH")
+        if not urdf_file:
+            raise ValueError(
+                "Set A1X_URDF_PATH or pass urdf_file explicitly."
+            )
         self.urdf_file = urdf_file
         self.base_link = base_link
         self.ee_link = ee_link

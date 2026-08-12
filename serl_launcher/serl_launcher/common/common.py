@@ -112,7 +112,7 @@ class JaxRLTrainState(struct.PyTreeNode):
     txs: Any = struct.field(pytree_node=False)
     opt_states: Any
     rng: PRNGKey
-    epsilon: float = 0.0
+    epsilon: float = 1.0
     bc_weight: float = 0.5
     q_weight: float = 1.0
 
@@ -230,7 +230,7 @@ class JaxRLTrainState(struct.PyTreeNode):
 
     @classmethod
     def create(
-        cls, *, apply_fn, params, txs, target_params=None, rng=jax.random.PRNGKey(0), epsilon=0.0, bc_weight=0.5, q_weight=1.0
+        cls, *, apply_fn, params, txs, target_params=None, rng=jax.random.PRNGKey(0), epsilon=1.0, bc_weight=0.5, q_weight=1.0
     ):
         """
         Initializes a new train state.

@@ -41,22 +41,22 @@ class EnvConfig(DefaultA1XEnvConfig):
     # Camera Configuration - 腕部相机 + L515侧面相机
     REALSENSE_CAMERAS = {
         "wrist_1": {
-            "serial_number": "044322073334",  # 腕部相机序列号
+            "serial_number": os.environ.get("WRIST_CAMERA_SERIAL", "WRIST_CAMERA_SERIAL"),  # 腕部相机序列号
             "dim": (1280, 720),
             "exposure": 10500,
         },
         "side_policy_256": {
-            "serial_number": "243222075799",  # 侧面相机序列号
+            "serial_number": os.environ.get("SIDE_CAMERA_SERIAL", "SIDE_CAMERA_SERIAL"),  # 侧面相机序列号
             "dim": (1280, 720),
             "exposure": 10500,
         },
         # "side_classifier": {
-        #     "serial_number": "044322073334",  # 复用腕部相机
+        #     "serial_number": os.environ.get("WRIST_CAMERA_SERIAL", "WRIST_CAMERA_SERIAL"),  # 复用腕部相机
         #     "dim": (1280, 720),
         #     "exposure": 10500,
         # },
         # "demo": {
-        #     "serial_number": "f0265239",  # 复用L515相机
+        #     "serial_number": os.environ.get("CLASSIFIER_CAMERA_SERIAL", "CLASSIFIER_CAMERA_SERIAL"),  # 复用L515相机
         #     "dim": (1280, 720),
         #     "exposure": 10500,
         # },
@@ -102,7 +102,7 @@ class EnvConfig(DefaultA1XEnvConfig):
     REWARD_THRESHOLD = np.array([0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 20.0])  # 更宽松的阈值
     
     # 动作缩放 - 控制每步的最大变化量
-    # haoyuan for action scale tuning
+    # Task-specific action-scale tuning
     # [x,    y,     z,     roll, pitch, yaw,  gripper]
     # 夹爪不动：最后一位设为 0.0（fixed gripper 任务）
     # 夹爪可控：最后一位改为非 0，如 1.0（learned gripper 任务）
@@ -152,15 +152,20 @@ class TrainConfig(DefaultTrainingConfig):
     task_desc = "Insert the block into the hole"
     
     # Octo model path (如果使用预训练模型)
-    # octo_path = "/home/dungeon_master/conrft/octo_model/octo-small-1.5"
+    # Override the model location with OCTO_MODEL_PATH when using a local checkpoint.
     octo_path = "hf://rail-berkeley/octo-small-1.5"
     teleoperation_device = "spacemouse"  # "gello", "spacemouse", or None
     
     # 🆕 新版 GelloIntervention 配置（基于 launch_yaml.py）
-    gello_config_path = "/home/dungeon_master/conrft/Gello/gello_software/configs/yam_A1_X.yaml"  # YAML 配置文件路径
+    gello_config_path = os.environ.get(
+        "GELLO_CONFIG_PATH",
+        os.path.abspath(os.path.join(
+            os.path.dirname(__file__), "../../../Gello/gello_software/configs/yam_A1_X.yaml"
+        )),
+    )  # Override for machine-specific hardware configuration.
     
     # ⚠️ 旧版参数（已弃用，保留用于向后兼容）
-    gello_port = "/dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter_FTA7NNNU-if00-port0"
+    gello_port = os.environ.get("GELLO_PORT", "")
 
     def get_environment(self, fake_env=False, save_video=False, classifier=False, 
                        stack_obs_num=1, eval_mode=False, data_collection_mode=False):

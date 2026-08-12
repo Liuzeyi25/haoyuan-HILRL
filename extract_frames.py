@@ -6,7 +6,7 @@ import os
 import sys
 
 # ========== 配置 ==========
-VIDEO_PATH = "/Users/liuzeyi/Desktop/q_trajectory_video_zeyi_1.mp4"          # 输入视频路径，可通过命令行参数覆盖
+VIDEO_PATH = "input.mp4"          # 输入视频路径，可通过命令行参数覆盖
 OUTPUT_DIR = "extracted_frames"   # 输出目录
 FRAMES_TO_EXTRACT = [5, 30, 55, 85, 110, 150]  # 要抽取的帧编号（从0开始计数）
 # ==========================

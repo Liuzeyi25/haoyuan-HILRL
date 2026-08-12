@@ -6,6 +6,8 @@ To run this example, first download and extract the dataset from here: https://r
 
 python examples/02_finetune_new_observation_action.py --pretrained_path=hf://rail-berkeley/octo-small-1.5 --data_dir=...
 """
+import os
+
 from absl import app, flags, logging
 import flax
 import jax
@@ -44,6 +46,8 @@ flags.DEFINE_bool(
 
 
 def main(_):
+    os.environ.setdefault("WANDB_DISABLE_GIT", "true")
+    os.environ.setdefault("WANDB_DISABLE_CODE", "true")
     assert (
         FLAGS.batch_size % jax.device_count() == 0
     ), "Batch size must be divisible by device count."
@@ -53,7 +57,12 @@ def main(_):
     tf.config.set_visible_devices([], "GPU")
 
     # setup wandb for logging
-    wandb.init(name="finetune_aloha", project="octo")
+    wandb.init(
+        name="finetune_aloha",
+        project="octo",
+        mode=os.environ.get("WANDB_MODE", "disabled"),
+        settings=wandb.Settings(disable_git=True, _disable_stats=True),
+    )
 
     # load pre-trained model
     logging.info("Loading pre-trained model...")

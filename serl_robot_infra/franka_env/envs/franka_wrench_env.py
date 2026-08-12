@@ -48,12 +48,16 @@ class DefaultWrenchEnvConfig:
 
     SERVER_URL: str = "http://127.0.0.2:5000/"
     REALSENSE_CAMERAS: Dict = {
-        "wrist_1": {"serial_number": "130322274175",
+        "wrist_1": {"serial_number": os.environ.get(
+                "WRIST_CAMERA_SERIAL", "WRIST_CAMERA_SERIAL"
+            ),
             "dim": (1280, 720),
             "exposure": 7000,
             },
         "side": {
-            "serial_number": "127122270146",
+            "serial_number": os.environ.get(
+                "SIDE_CAMERA_SERIAL", "SIDE_CAMERA_SERIAL"
+            ),
             "dim": (1280, 720),
             "exposure": 7000,
         },

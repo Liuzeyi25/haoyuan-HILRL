@@ -16,6 +16,7 @@ import wandb
 from octo.data.dataset import make_single_dataset
 from octo.model.octo_model import OctoModel
 from octo.utils.jax_utils import initialize_compilation_cache
+from octo.utils.privacy import sanitize_metadata
 from octo.utils.spec import ModuleSpec
 from octo.utils.train_callbacks import (
     RolloutVisualizationCallback,
@@ -57,6 +58,8 @@ config_flags.DEFINE_config_file(
 
 
 def main(_):
+    os.environ.setdefault("WANDB_DISABLE_GIT", "true")
+    os.environ.setdefault("WANDB_DISABLE_CODE", "true")
     initialize_compilation_cache()
     devices = jax.devices()
     logging.info(
@@ -104,19 +107,25 @@ def main(_):
     #
     #########
 
+    safe_wandb_config = sanitize_metadata(FLAGS.config.to_dict())
     name = format_name_with_config(
         FLAGS.name,
-        FLAGS.config.to_dict(),
+        safe_wandb_config,
     )
     wandb_id = "{name}_{time}".format(
         name=name,
         time=datetime.datetime.now().strftime("%Y%m%d_%H%M%S"),
     )
     wandb.init(
-        config=FLAGS.config.to_dict(),
+        config=safe_wandb_config,
         id=wandb_id,
         name=name,
-        mode="disabled" if FLAGS.debug else None,
+        mode=(
+            "disabled"
+            if FLAGS.debug
+            else os.environ.get("WANDB_MODE", "disabled")
+        ),
+        settings=wandb.Settings(disable_git=True, _disable_stats=True),
         **FLAGS.config.wandb,
     )
 

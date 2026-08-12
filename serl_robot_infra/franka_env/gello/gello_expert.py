@@ -5,6 +5,8 @@ Provides a unified interface to read Gello state, similar to SpaceMouseExpert.
 Supports bidirectional control: read for teleoperation, write for following.
 """
 
+import os
+
 import numpy as np
 from typing import Tuple, Optional
 
@@ -19,7 +21,7 @@ class GelloExpert:
     """
 
     def __init__(self, 
-                 port: str = "/dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter_FTA7NNNU-if00-port0",
+                 port: Optional[str] = None,
                  dynamixel_config: Optional[dict] = None):
         """
         Initialize Gello expert.
@@ -28,6 +30,10 @@ class GelloExpert:
             port: Serial port for Gello device
             dynamixel_config: Optional configuration for Dynamixel motors
         """
+        port = port or os.environ.get("GELLO_PORT")
+        if not port:
+            raise ValueError("Set GELLO_PORT or pass a serial port explicitly.")
+
         # Import here to avoid dependency issues if Gello is not installed
         try:
             from gello.agents.gello_agent import GelloAgent, DynamixelRobotConfig

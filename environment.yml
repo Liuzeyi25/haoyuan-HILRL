@@ -216,4 +216,3 @@ dependencies:
       - werkzeug==3.1.4
       - wrapt==1.14.2
       - zipp==3.23.0
-prefix: /home/dungeon_master/miniconda3/envs/conrft
