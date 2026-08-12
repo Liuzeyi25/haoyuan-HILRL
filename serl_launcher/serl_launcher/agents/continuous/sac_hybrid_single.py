@@ -333,7 +333,7 @@ class SACAgentHybridSingleArm(flax.struct.PyTreeNode):
         return temperature_loss, {"temperature_loss": temperature_loss}
 
     # =========================================================================
-    # [HIL-SERL Module 2] 偏好感知 Q 值修正损失（Hybrid Single Arm 版本）
+    # PACT Module 2: counterfactual critic correction
     # =========================================================================
 
     def corrected_critic_loss_fn(
@@ -343,16 +343,10 @@ class SACAgentHybridSingleArm(flax.struct.PyTreeNode):
         params: Params,
         rng: PRNGKey,
     ):
-        """
-        Module 2: 偏好感知 Q 值修正（SACAgentHybridSingleArm 版本）。
+        """Apply ``y_corr = y_std - omega(t) * A_cf`` from PACT Module 2.
 
-        修正后 Bellman 目标：
-            ỹ_t = y_t - α(t) · A_cf
-
-        - α(t) = batch["alpha_weight"]，actor 端预计算
-        - A_cf = max(0, mean[Q_tgt(s,a^π) - Q_tgt(s,a^h)])，外部 stop-gradient 传入
-
-        该 agent 无 fix_gripper 配置，连续动作始终取 actions[..., :-1]。
+        ``alpha_weight`` stores equation (8) over ``[t_a, t_r]``. This agent
+        excludes the final gripper dimension from continuous critic actions.
         """
         batch_size = batch["rewards"].shape[0]
         rng, next_action_sample_key = jax.random.split(rng)
@@ -360,7 +354,7 @@ class SACAgentHybridSingleArm(flax.struct.PyTreeNode):
             batch, next_action_sample_key
         )
 
-        # 标准 Bellman 目标
+        # Standard Bellman target.
         target_next_qs = self.forward_target_critic(
             batch["next_observations"], next_actions, rng=rng,
         )
@@ -387,19 +381,13 @@ class SACAgentHybridSingleArm(flax.struct.PyTreeNode):
             temperature = self.forward_temperature()
             target_q = target_q - temperature * next_actions_log_probs
 
-        # Module 2 核心：位置感知衰减修正
-        # 数学形式：y_tilde_t = y_t - alpha(t) * A_cf
-        #   y_t       : 标准 Bellman 目标（温度修正后）
-        #   alpha(t)  : 位置感知权重，次优片段 [t_a, t_i] 内 = exp(-lam*(t_i-t))，其余 = 0
-        #   A_cf      : 反事实优势 = max(0, mean_batch[Q(s,a^pi) - Q(s,a^h)])
-        # 作用：将次优片段内的 Q 目标值向下偏移，促使 Critic 学会"次优状态价值较低"
-        alpha_weights = batch["alpha_weight"]   # (batch_size,)
+        alpha_weights = batch["alpha_weight"]
         chex.assert_shape(alpha_weights, (batch_size,))
         A_cf_vec = jnp.broadcast_to(A_cf, alpha_weights.shape)
         corrected_target_q = target_q - alpha_weights * A_cf_vec
         chex.assert_shape(corrected_target_q, (batch_size,))
 
-        # 该 agent 始终截断 [..:-1]（与 critic_loss_fn 保持一致，无 fix_gripper 开关）
+        # Match the action convention used by the standard critic loss.
         actions = batch["actions"][..., :-1]
         predicted_qs = self.forward_critic(
             batch["observations"], actions, rng=rng, grad_params=params
@@ -824,8 +812,8 @@ class SACAgentHybridSingleArm(flax.struct.PyTreeNode):
         return self.replace(state=new_state), info
 
     def loss_fns(self, batch):
-        # 如果 config 中启用了 cov_actor_loss，使用协方差熵截断 Actor Loss
-        # 工厂函数由 train_rlpd.py 注入至 config["_cov_fn_factory"]，避免在包内 import examples 目录
+        # Use the configured covariance-truncated actor objective when enabled.
+        # The factory is injected by the training entry point.
         if self.config.get("use_cov_actor_loss", False):
             _factory = self.config["_cov_fn_factory"]
             _cov_fn = _factory(

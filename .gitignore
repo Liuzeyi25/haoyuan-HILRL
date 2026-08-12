@@ -45,6 +45,7 @@ tests/debug_dataset/bridge_dataset/1.0.0/dataset_statistics_*.json
 /examples/experiments/*/conrft/
 /examples/experiments/*/hilserl/
 /examples/experiments/*/checkpoints*/
+/checkpoints/
 /examples/experiments/*/demo_data/
 /examples/experiments/*/progress_model/
 /examples/experiments/*/buffer/

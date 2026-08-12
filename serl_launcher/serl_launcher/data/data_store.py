@@ -84,7 +84,7 @@ class MemoryEfficientReplayBufferDataStore(MemoryEfficientReplayBuffer, DataStor
 
     # NOTE: method for DataStoreBase
     def get_latest_data(self, from_id: int):
-        # Actor-side buffer: 只向 learner 推数据，不从 learner 拉，返回空列表即可
+        # Actor-side data flows to the learner only.
         return []
 
 
@@ -250,5 +250,5 @@ class PreferenceBufferDataStore(DataStoreBase):
         return result
 
     def get_latest_data(self, from_id: int):
-        # Actor-side buffer: 只向 learner 推数据，不从 learner 拉，返回空列表即可
+        # Actor-side data flows to the learner only.
         return []

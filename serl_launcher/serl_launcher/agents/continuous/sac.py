@@ -253,7 +253,7 @@ class SACAgent(flax.struct.PyTreeNode):
         return temperature_loss, {"temperature_loss": temperature_loss}
 
     # =========================================================================
-    # [HIL-SERL Module 2] 偏好感知 Q 值修正 Critic 损失
+    # PACT Module 2: counterfactual critic correction
     # =========================================================================
 
     def corrected_critic_loss_fn(
@@ -263,17 +263,11 @@ class SACAgent(flax.struct.PyTreeNode):
         params: Params,
         rng: PRNGKey,
     ):
-        """
-        Module 2: 偏好感知 Q 值修正。
+        """Apply ``y_corr = y_std - omega(t) * A_cf`` from PACT Module 2.
 
-        修正后 Bellman 目标：
-            ỹ_t = y_t - α(t) · A_cf(t)
-
-        - α(t) = batch["alpha_weight"]，次优片段内 exp(-λ*(t_i-t))，其余 0
-        - A_cf : (batch_size,) 逐样本修正量，由 update_with_correction 精确对齐后传入；
-                 无对应偏好样本的位置为 0.0（不修正）
-
-        兼容 fix_gripper=True（动作截断与 critic_loss_fn 保持一致）。
+        ``alpha_weight`` stores equation (8) over ``[t_a, t_r]``. The
+        counterfactual advantage is aligned per sample and is zero when no
+        preference pair matches the replay segment.
         """
         batch_size = batch["rewards"].shape[0]
         rng, next_action_sample_key = jax.random.split(rng)
@@ -281,7 +275,7 @@ class SACAgent(flax.struct.PyTreeNode):
             batch, next_action_sample_key
         )
 
-        # 标准 Bellman 目标
+        # Standard Bellman target.
         target_next_qs = self.forward_target_critic(
             batch["next_observations"], next_actions, rng=rng,
         )
@@ -306,19 +300,11 @@ class SACAgent(flax.struct.PyTreeNode):
             temperature = self.forward_temperature()
             target_q = target_q - temperature * next_actions_log_probs
 
-        # Module 2 核心：逐样本位置感知衰减修正
-        # ỹ_t = y_t - α(t) · A_cf(t)
-        #   α(t)    : (B,) 次优片段内 = exp(-λ*(t_i-t))，其余 = 0
-        #   A_cf(t) : (B,) 逐样本修正量；来自与该条 transition 同 segment_id 的偏好样本，
-        #             无对应样本时为 0.0（不修正）
-        alpha_weights_raw = batch["alpha_weight"]       # (B,) 原始衰减值
+        alpha_weights_raw = batch["alpha_weight"]
         chex.assert_shape(alpha_weights_raw, (batch_size,))
-        chex.assert_shape(A_cf, (batch_size,))           # 调用方保证逐样本对齐
+        chex.assert_shape(A_cf, (batch_size,))
 
-        # flat_alpha_correction=True：次优片段内 α 统一置 1（不做位置衰减），
-        #   片段外 α=0 保持不变。效果是对整条次优片段施加等强度修正。
-        # flat_alpha_correction=False（默认）：保留 exp(-λ*(t_i-t)) 位置衰减，
-        #   t_i 处修正最强，t_a 处最弱。
+        # The flat option is retained for controlled ablations only.
         if self.config.get("flat_alpha_correction", False):
             alpha_weights = jnp.where(alpha_weights_raw > 0.0, 1.0, 0.0)
         else:
@@ -327,7 +313,7 @@ class SACAgent(flax.struct.PyTreeNode):
         corrected_target_q = target_q - alpha_weights * A_cf
         chex.assert_shape(corrected_target_q, (batch_size,))
 
-        # fix_gripper 兼容（与 critic_loss_fn 一致）
+        # Match the action convention used by the standard critic loss.
         actions = batch["actions"][..., :-1] if self.config["fix_gripper"] else batch["actions"]
         predicted_qs = self.forward_critic(
             batch["observations"], actions, rng=rng, grad_params=params
@@ -337,23 +323,16 @@ class SACAgent(flax.struct.PyTreeNode):
         chex.assert_equal_shape([predicted_qs, target_qs])
         critic_loss = jnp.mean((predicted_qs - target_qs) ** 2)
 
-        # ── 监控指标 ─────────────────────────────────────────────────────────
-        # [指标1] correction_hit_rate：α>0 且 A_cf>0 同时成立的 transition 占比
-        #   健康值：初期可能低，随训练进行应 > 20%；若持续 <5% 说明匹配率太低
+        # Correction diagnostics.
+        # Track how often the localized correction is active.
         correction_active = (A_cf > 0.0) & (alpha_weights > 0.0)
         correction_hit_rate = jnp.mean(correction_active.astype(jnp.float32))
 
-        # [指标2] correction_magnitude：α(t)·A_cf(t) 的均值，即实际作用到 Q 目标的修正量
-        #   健康值：应 > 0；量级应与 reward 的绝对值相当（如 reward 在 [-0.05, 1] 则修正量在 0.01~0.5）
         correction = alpha_weights * A_cf
         correction_magnitude = jnp.mean(correction)
 
-        # [指标3] correction_ratio：修正量 / |未修正Q目标| 比值
-        #   健康值：0.05~0.5；太小说明修正微弱；太大说明修正过猛（可调 alpha_lambda）
         correction_ratio = correction_magnitude / (jnp.mean(jnp.abs(target_q)) + 1e-8)
 
-        # [指标4] A_cf_where_active：仅在有效修正位置上 A_cf 的均值（排除 0 的干扰）
-        #   健康值：应 > 0；若此值 > 0 但 correction_hit_rate 仍低，说明问题在匹配率而非 Q 差距
         A_cf_where_active = jnp.where(correction_active, A_cf, 0.0).sum() / (
             correction_active.astype(jnp.float32).sum() + 1e-8
         )
@@ -363,12 +342,12 @@ class SACAgent(flax.struct.PyTreeNode):
             "predicted_qs": jnp.mean(predicted_qs),
             "corrected_target_qs": jnp.mean(corrected_target_q),
             "uncorrected_target_qs": jnp.mean(target_q),
-            # ── 修正效果核心指标 ──
-            "correction_hit_rate": correction_hit_rate,     # 有效修正占比 ↑ 越好
-            "correction_magnitude": correction_magnitude,   # 修正量均值   ↑ 表示修正在起作用
-            "correction_ratio": correction_ratio,           # 修正量/Q值比  健康值 0.05~0.5
-            "A_cf_where_active": A_cf_where_active,         # 有效位置的 A_cf 均值
-            # ── 辅助诊断 ──
+            # Primary correction metrics.
+            "correction_hit_rate": correction_hit_rate,
+            "correction_magnitude": correction_magnitude,
+            "correction_ratio": correction_ratio,
+            "A_cf_where_active": A_cf_where_active,
+            # Supporting diagnostics.
             "mean_alpha_weight": jnp.mean(alpha_weights),
             "alpha_nonzero_ratio": jnp.mean(alpha_weights > 0.0),
             "rewards": batch["rewards"].mean(),
@@ -784,8 +763,8 @@ class SACAgent(flax.struct.PyTreeNode):
         return self.replace(state=new_state), info
 
     def loss_fns(self, batch):
-        # 如果 config 中启用了 cov_actor_loss，使用协方差熵截断 Actor Loss
-        # 工厂函数由 train_rlpd.py 注入至 config["_cov_fn_factory"]，避免在包内 import examples 目录
+        # Use the configured covariance-truncated actor objective when enabled.
+        # The factory is injected by the training entry point.
         if self.config.get("use_cov_actor_loss", False):
             _factory = self.config["_cov_fn_factory"]
             _cov_fn = _factory(
