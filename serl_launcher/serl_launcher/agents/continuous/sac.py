@@ -602,30 +602,24 @@ class SACAgent(flax.struct.PyTreeNode):
         return self.replace(state=new_state), info
 
     # =========================================================================
-    # [HIL-SERL BC] Module 3 替代方案：Pre-tanh MSE 行为克隆损失
+    # PACT Module 3: bounded-mean preference learning
     # =========================================================================
 
-    def bc_policy_loss_fn(
+    def preference_policy_loss_fn(
         self,
         batch,
         preference_batch,
         params: Params,
         rng: PRNGKey,
     ):
-        """
-        Module 3 BC 替代方案：Pre-tanh 空间行为克隆损失。
+        """Combine SAC with the complete bounded-mean preference loss.
 
-        L_actor = L_RLPD + β · L_BC
-        L_BC    = E[||μ_θ(s) - atanh(a^h)||²]
-
-        只约束策略均值（意图）靠近人类动作，完全不涉及 σ，
-        与 SAC temperature 机制正交，无 entropy 耦合。
-        相比 contrastive_policy_loss_fn 消除了 1/σ² 梯度项，
-        entropy 不会因对比损失而被压崩。
+        The attraction and repulsion terms follow equation (11):
+        ``||tanh(mu)-a_h||^2 + 1/(||tanh(mu)-a_pi||^2 + epsilon)``.
         """
         batch_size = batch["rewards"].shape[0]
 
-        # ── 标准 RLPD Actor 损失 ──────────────────────────────────────────
+        # Standard RLPD actor objective.
         temperature = self.forward_temperature()
         rng, policy_rng, sample_rng, critic_rng = jax.random.split(rng, 4)
 
@@ -640,82 +634,63 @@ class SACAgent(flax.struct.PyTreeNode):
 
         rlpd_loss = -jnp.mean(predicted_q - temperature * log_probs)
 
-        # ── Module 3 BC 核心：Pre-tanh 空间 MSE ──────────────────────────
+        # PACT preference objective in bounded mean-action space.
         rng, pref_rng = jax.random.split(rng)
         pref_distributions = self.forward_policy(
             preference_batch["observations"], rng=pref_rng, grad_params=params
         )
-
-        # 取策略均值（确定性意图），不采样，不涉及 σ
-        mu_theta = pref_distributions.distribution.loc   # (B, D)，pre-tanh 均值
-
-        policy_dim = mu_theta.shape[-1]
-        human_a = preference_batch["human_actions"][..., :policy_dim]   # (B, D)
-
-        # 人类动作映射到 pre-tanh 空间
-        # clip_eps=1e-2 确保 atanh 有界：atanh(0.99) ≈ 2.65
-        clip_eps = self.config.get("bc_action_clip_eps", 1e-2)
-        human_a_clipped = jnp.clip(human_a, -1.0 + clip_eps, 1.0 - clip_eps)
-        u_human = jnp.arctanh(human_a_clipped)   # (B, D)，∈ [-2.65, 2.65]
-
-        # Per-sample MSE，在 pre-tanh 空间计算策略意图与人类动作的距离
+        policy_mean = jnp.tanh(pref_distributions.distribution.loc)
+        policy_dim = policy_mean.shape[-1]
+        human_action = preference_batch["human_actions"][..., :policy_dim]
+        rejected_action = preference_batch["policy_actions"][..., :policy_dim]
         pref_batch_size = preference_batch["human_actions"].shape[0]
-        bc_loss_per_sample = jnp.mean((mu_theta - u_human) ** 2, axis=-1)  # (B,)
-        chex.assert_shape(bc_loss_per_sample, (pref_batch_size,))
-        # bc_weight 支持：若 preference_batch 中含 bc_weight，则加权平均；否则等权
-        if "bc_weight" in preference_batch:
-            bc_loss = jnp.mean(bc_loss_per_sample * preference_batch["bc_weight"])
-        else:
-            bc_loss = jnp.mean(bc_loss_per_sample)                          # scalar
 
-        # ── 排斥项：迫使策略均值远离策略动作（pre-tanh 空间）──────────────
-        # L_repulsion = E[1 / (||μ_θ(s) - atanh(a^π)||² + ε)]
-        policy_a = preference_batch["policy_actions"][..., :policy_dim]  # (B, D)
-        policy_a_clipped = jnp.clip(policy_a, -1.0 + clip_eps, 1.0 - clip_eps)
-        u_policy = jnp.arctanh(policy_a_clipped)                         # (B, D)
+        attraction_per_sample = jnp.sum(
+            (policy_mean - human_action) ** 2, axis=-1
+        )
+        rejected_distance_sq = jnp.sum(
+            (policy_mean - rejected_action) ** 2, axis=-1
+        )
+        chex.assert_shape(attraction_per_sample, (pref_batch_size,))
+        chex.assert_shape(rejected_distance_sq, (pref_batch_size,))
 
-        epsilon = self.config.get("epsilon", self.config.get("repulsion_eps", 1.0))
-        dist_sq_policy = jnp.mean((mu_theta - u_policy) ** 2, axis=-1)  # (B,)
-        repulsion_per_sample = 1.0 / (dist_sq_policy + epsilon)         # (B,)
-        repulsion_loss = jnp.mean(repulsion_per_sample)                  # scalar
+        epsilon = self.config.get("epsilon", 1.0)
+        repulsion_per_sample = 1.0 / (rejected_distance_sq + epsilon)
+        preference_per_sample = attraction_per_sample + repulsion_per_sample
+        attraction_loss = jnp.mean(attraction_per_sample)
+        repulsion_loss = jnp.mean(repulsion_per_sample)
+        preference_loss = jnp.mean(preference_per_sample)
 
-        bc_coef = self.config.get("contrastive_coef", 0.1)
-        repulsion_coef = self.config.get("repulsion_coef", 0.0)
-        total_actor_loss = rlpd_loss + bc_coef * bc_loss + repulsion_coef * repulsion_loss
-
-        # 监控：策略均值与人类动作在 tanh 空间的 L2 距离（有物理意义的指标）
-        mu_tanh = jnp.tanh(mu_theta)   # (B, D)
-        action_distance = jnp.mean(jnp.linalg.norm(mu_tanh - human_a, axis=-1))
+        preference_loss_weight = self.config.get("preference_loss_weight", 0.2)
+        total_actor_loss = rlpd_loss + preference_loss_weight * preference_loss
 
         info = {
-            "actor_loss":       total_actor_loss,
-            "rlpd_actor_loss":  rlpd_loss,
-            "bc_loss":          bc_loss,
-            "repulsion_loss":   repulsion_loss,
-            "repulsion_epsilon": epsilon,
-            "temperature":      temperature,
-            "entropy":          -log_probs.mean(),
-            "action_distance":  action_distance,
+            "actor_loss": total_actor_loss,
+            "rlpd_actor_loss": rlpd_loss,
+            "preference_loss": preference_loss,
+            "preference_attraction_loss": attraction_loss,
+            "preference_repulsion_loss": repulsion_loss,
+            "preference_epsilon": epsilon,
+            "preference_loss_weight": preference_loss_weight,
+            "preference_action_distance": jnp.mean(
+                jnp.linalg.norm(policy_mean - human_action, axis=-1)
+            ),
+            "temperature": temperature,
+            "entropy": -log_probs.mean(),
         }
         return total_actor_loss, info
 
     @partial(jax.jit, static_argnames=("pmap_axis", "networks_to_update"))
-    def update_with_correction_bc(
+    def update_with_preference(
         self,
         batch,
-        matched_pref,               # segment_id 对齐（仅用于 Module 2 A_cf 计算）
-        preference_batch_direct,    # 独立采样的纯净 batch（用于 Module 3 BC 损失）
+        matched_pref,
+        preference_batch,
         *,
         pmap_axis=None,
         networks_to_update=frozenset({"actor", "critic", "temperature"}),
     ):
-        """
-        联合更新 Module 2（Q 值修正）+ Module 3 BC 版（pre-tanh MSE）。
-
-        与 update_with_correction 的唯一区别：
-          actor 分支调用 bc_policy_loss_fn 而非 contrastive_policy_loss_fn，
-          消除对比损失中 1/σ² 梯度项导致的 entropy 崩塌。
-        """
+        """Update the counterfactually corrected critic and preference policy."""
         batch_size = batch["rewards"].shape[0]
         chex.assert_tree_shape_prefix(batch, (batch_size,))
 
@@ -733,7 +708,7 @@ class SACAgent(flax.struct.PyTreeNode):
             add_or_replace={"rewards": batch["rewards"] + self.config["reward_bias"]}
         )
 
-        # ── Step 1: 逐样本计算 A_cf（与 update_with_correction 完全相同）────
+        # Compute the per-sample counterfactual advantage.
         rng, cf_rng = jax.random.split(rng)
 
         if self.config["fix_gripper"]:
@@ -759,18 +734,20 @@ class SACAgent(flax.struct.PyTreeNode):
             valid_mask * jnp.maximum(0.0, q_gap_raw)
         )
 
-        # ── Step 2: loss_fns，actor 改用 bc_policy_loss_fn ───────────────
+        # Build the joint loss map.
         def _corrected_critic(params, rng):
             return self.corrected_critic_loss_fn(batch, A_cf_per_sample, params, rng)
 
-        def _bc_actor(params, rng):
-            if preference_batch_direct is None:
+        def _preference_actor(params, rng):
+            if preference_batch is None:
                 return self.policy_loss_fn(batch, params, rng)
-            return self.bc_policy_loss_fn(batch, preference_batch_direct, params, rng)
+            return self.preference_policy_loss_fn(
+                batch, preference_batch, params, rng
+            )
 
         loss_fns = {
             "critic":      _corrected_critic,
-            "actor":       _bc_actor,
+            "actor":       _preference_actor,
             "temperature": partial(self.temperature_loss_fn, batch),
         }
 

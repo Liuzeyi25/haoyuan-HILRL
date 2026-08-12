@@ -41,7 +41,7 @@ class ReplayBufferDataStore(ReplayBuffer, DataStoreBase):
 
     # NOTE: method for DataStoreBase
     def get_latest_data(self, from_id: int):
-        # Actor-side buffer: 只向 learner 推数据，不从 learner 拉，返回空列表即可
+        # Actor-side data flows to the learner only.
         return []
 
 
@@ -149,22 +149,16 @@ def populate_data_store_with_z_axis_only(
 
 
 # =============================================================================
-# [HIL-SERL Module 3] 偏好学习缓冲区
+# PACT Module 3 preference buffer
 # =============================================================================
 
 class PreferenceBufferDataStore(DataStoreBase):
-    """
-    轻量级干预偏好对缓冲区，存储 Module 3（偏好引导策略学习）所需数据。
+    """Thread-safe storage for intervention preference pairs.
 
-    每条数据代表一个干预事件的起始时刻 t_i，包含：
-      - observations:   s_{t_i}，干预发生时的状态（包含图像，stacked obs）
-      - human_actions:  a^h，操作员给出的替代动作
-            - segment_ids:    当前干预事件对应的次优片段 ID（全局唯一）
-
-    Module 2 同时使用该缓冲区：通过 target network 前向推断计算反事实优势
-        A_cf = max(0, mean_batch[Q_tgt(s, a^π) - Q_tgt(s, a^h)])
-
-    线程安全：actor 写入（TrainerClient），learner 读取（TrainerServer），Lock 保护。
+    Each entry contains the intervention observation, accepted human action,
+    rejected policy action, and the globally unique localized-segment ID.
+    Module 2 uses the pair for counterfactual advantage estimation, while
+    Module 3 samples the same entries for preference learning.
     """
 
     def __init__(self, capacity: int = 5000):
@@ -174,37 +168,24 @@ class PreferenceBufferDataStore(DataStoreBase):
         self._lock = Lock()
 
     def insert(self, data: dict):
-        """
-        插入一条偏好数据。data 需含键：
-                    "observations", "human_actions", "policy_actions", "segment_ids"
-        """
+        """Insert an observation/action preference pair and its segment ID."""
         with self._lock:
             self._buffer.append(data)
 
     def sample(self, batch_size: int) -> Optional[frozen_dict.FrozenDict]:
-        """
-        随机采样 batch_size 条偏好数据，返回 FrozenDict。
-        若缓冲区为空则返回 None；数据不足 batch_size 时允许重复采样（replace=True），
-        保证始终能返回完整 batch，不再依赖 preference_batch_size 阈值。
-        """
+        """Sample a fixed-size batch, with replacement when necessary."""
         with self._lock:
             n = len(self._buffer)
             if n == 0:
                 return None
-            # 数据量不足时允许重复采样，保证 batch_size 固定
             indices = np.random.choice(n, size=batch_size, replace=(n < batch_size))
             items = [self._buffer[i] for i in indices]
 
-        # list-of-dict -> dict-of-array（格式与 MemoryEfficientReplayBuffer.sample 保持一致）
-        # 顶层 key: observations（可能是嵌套字典）、human_actions、policy_actions
-        # 对图像型 observations：每个 sub_key 对应一个摄像头视角，
-        #   np.stack 后形状为 (B, H, W, C) 或 (B, T, H, W, C)（取决于帧堆叠数）
-        # 对连续向量型 key（actions 等）：直接 np.stack 得到 (B, action_dim)
+        # Convert a list of nested dictionaries into stacked arrays.
         batch = {}
         for key in items[0].keys():
             vals = [item[key] for item in items]
             if isinstance(vals[0], dict):
-                # 嵌套字典（如 observations），逐 sub_key 展开
                 batch[key] = {}
                 for sub_key in vals[0].keys():
                     batch[key][sub_key] = np.stack([v[sub_key] for v in vals], axis=0)
@@ -220,23 +201,11 @@ class PreferenceBufferDataStore(DataStoreBase):
         return len(self)
 
     def get_by_segment_ids(self, segment_ids: np.ndarray) -> dict:
-        """
-        按 segment_id 精确查找偏好条目，返回与输入等长的结果字典。
+        """Return preference entries aligned with replay segment IDs.
 
-        Parameters
-        ----------
-        segment_ids : (N,) int32 数组
-            需要查找的 segment_id 列表（来自 replay batch["segment_ids"]）。
-
-        Returns
-        -------
-        dict 包含：
-          "observations"  : (N, ...) 数组，无匹配位置填零
-          "human_actions" : (N, action_dim) 数组，无匹配位置填零
-          "valid_mask"    : (N,) bool，True 表示该位置有对应的偏好样本
+        Unmatched positions contain zeros and have ``valid_mask=False``.
         """
         with self._lock:
-            # 建立 segment_id -> 条目 的索引（O(N_buffer)，buffer 容量小，可接受）
             seg_index = {}
             for item in self._buffer:
                 sid = int(item["segment_ids"])
@@ -247,12 +216,16 @@ class PreferenceBufferDataStore(DataStoreBase):
         matched = [seg_index.get(sid) for sid in seg_ids_list]
         valid_mask = np.array([m is not None for m in matched], dtype=bool)
 
-        # 找一个有效样本作为形状模板
+        # Use any stored preference as a shape template when this batch has no
+        # segment match. This lets Module 3 run independently while Module 2
+        # receives an all-false validity mask and therefore applies no correction.
         template = next((m for m in matched if m is not None), None)
+        if template is None:
+            with self._lock:
+                template = self._buffer[0] if self._buffer else None
         if template is None:
             return {"valid_mask": valid_mask}
 
-        # 构建输出数组，无效位置用零填充
         result = {"valid_mask": valid_mask}
         for key in ("observations", "human_actions", "policy_actions"):
             if key not in template:
